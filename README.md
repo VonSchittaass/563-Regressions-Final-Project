@@ -18,9 +18,8 @@ This repository hosts the project's **final report as a research blog** on GitHu
 
 ## View the blog
 
-<https://YOUR-USERNAME.github.io/YOUR-REPO-NAME/>
+<https://vonschittaass.github.io/563-Regressions-Final-Project/>
 
-(replace with your actual GitHub Pages URL once enabled — see the setup guide)
 
 ## Regenerate the analysis
 
