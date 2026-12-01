@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pattern Discovery in a Five-Class Cancer RNA-Seq Dataset</title>
+<meta name="author" content="Denis Parfilko">
+<meta name="description" content="Unsupervised structure, sparse prediction, and feature-selection stability in the PANCAN RNA-Seq dataset: 801 tumors, 16,383 genes, five cancer types.">
+<script defer src="assets/katex/katex.min.js"></script>
+<script defer src="assets/katex/contrib/auto-render.min.js"></script>
+<script defer>
+(function () {
+  function render() {
+    if (typeof renderMathInElement !== 'function') { setTimeout(render, 50); return; }
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '$', right: '$', display: false},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+  render();
+})();
+</script>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<style>
+:root{
+  --bg:#FCFCFA; --paper:#FFFFFF; --ink:#1A1C1E; --muted:#5B6470; --faint:#8B94A0;
+  --line:#E4E2DC; --accent:#1F4E79; --accent-soft:#EDF3F8; --gold:#8B7E5A;
+  --code-bg:#F6F5F2; --ok:#2A7A65; --warn:#A8532F;
+  --serif:'Georgia','Times New Roman',serif;
+  --sans:'Helvetica Neue',Arial,sans-serif;
+  --mono:'SF Mono','Consolas','Menlo',monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--serif);font-size:18px;line-height:1.72}
+.wrap{max-width:880px;margin:0 auto;padding:0 28px}
+
+/* ---------- header ---------- */
+header{padding:72px 0 8px}
+.kicker{font-family:var(--sans);font-size:12px;letter-spacing:3px;text-transform:uppercase;color:var(--gold);margin-bottom:18px}
+h1.title{font-size:44px;line-height:1.18;margin:0 0 18px;font-weight:700;letter-spacing:-.5px}
+.byline{font-family:var(--sans);font-size:15px;color:var(--ink);margin-bottom:4px}
+.affil{font-family:var(--sans);font-size:14px;color:var(--muted)}
+.toc-jump{font-family:var(--sans);font-size:14px;margin-top:14px}
+.toc-jump a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--accent)}
+.abstract{margin:36px 0 10px;padding:18px 22px;background:var(--paper);border:1px solid var(--line);border-radius:6px;font-size:16.5px;color:#33373C}
+.abstract .lbl{font-family:var(--sans);font-weight:700;font-size:12.5px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);display:block;margin-bottom:6px}
+
+/* ---------- table of contents ---------- */
+nav.toc{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:22px 26px;margin:30px 0 14px}
+nav.toc .lbl{font-family:var(--sans);font-weight:700;font-size:12.5px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);margin-bottom:12px}
+nav.toc ol{margin:0;padding-left:22px;font-family:var(--sans);font-size:15px;line-height:2.0}
+nav.toc a{color:var(--ink);text-decoration:none}
+nav.toc a:hover{color:var(--accent)}
+nav.toc .sub{padding-left:20px;font-size:14px;color:var(--muted);list-style-type:'–  '}
+
+/* ---------- sections ---------- */
+main{padding-bottom:40px}
+section{margin-top:56px}
+h2{font-size:29px;margin:0 0 18px;line-height:1.3;padding-bottom:8px;border-bottom:1px solid var(--line)}
+h2 .no{color:var(--gold);font-family:var(--sans);font-size:18px;font-weight:600;margin-right:10px;vertical-align:2px}
+h3{font-size:21px;margin:34px 0 10px}
+p{margin:0 0 16px}
+a{color:var(--accent)}
+sup.fn a{font-family:var(--sans);font-size:11px;text-decoration:none}
+.math.display{overflow-x:auto;overflow-y:hidden;padding:4px 0}
+
+/* ---------- figures ---------- */
+figure{margin:30px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:#fff}
+figcaption{font-family:var(--sans);font-size:14px;color:var(--muted);line-height:1.55;margin-top:10px;padding-left:12px;border-left:3px solid var(--gold)}
+figcaption b{color:var(--ink)}
+.fig-2col{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+@media(max-width:760px){.fig-2col{grid-template-columns:1fr}}
+
+/* ---------- callouts / tables / code ---------- */
+.fact{background:var(--accent-soft);border:1px solid #D4E2EE;border-left:4px solid var(--accent);border-radius:4px;padding:16px 20px;margin:26px 0;font-size:16.5px}
+.fact .lbl{font-family:var(--sans);font-weight:700;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--accent);display:block;margin-bottom:4px}
+.def{background:var(--code-bg);border:1px dashed #CFCCC4;border-radius:4px;padding:14px 18px;margin:22px 0;font-size:16.5px}
+.def .lbl{font-family:var(--sans);font-weight:700;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);display:block;margin-bottom:4px}
+.tbl{width:100%;border-collapse:collapse;font-family:var(--sans);font-size:15px;margin:26px 0}
+.tbl caption{caption-side:top;text-align:left;font-family:var(--sans);font-size:14px;color:var(--muted);padding-bottom:10px}
+.tbl th{border-top:2px solid var(--ink);border-bottom:1px solid var(--ink);padding:9px 12px;text-align:left;font-size:14px}
+.tbl td{border-bottom:1px solid var(--line);padding:9px 12px}
+.tbl tr:last-child td{border-bottom:2px solid var(--ink)}
+.tbl .best{font-weight:700}
+pre{background:var(--code-bg);border:1px solid var(--line);border-radius:6px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13.5px;line-height:1.65;margin:24px 0}
+code{font-family:var(--mono);font-size:.88em;background:var(--code-bg);padding:1px 5px;border-radius:3px}
+pre code{background:none;padding:0}
+details{border:1px solid var(--line);border-radius:6px;padding:12px 18px;margin:22px 0;background:var(--paper)}
+details summary{font-family:var(--sans);font-size:15px;font-weight:600;cursor:pointer;color:var(--accent)}
+details p{font-size:16px;color:#33373C}
+
+/* ---------- footer / refs ---------- */
+hr.end{border:none;border-top:1px solid var(--line);margin:56px 0 34px}
+footer{padding-bottom:80px;font-family:var(--sans);font-size:14px;color:var(--muted)}
+ol.refs{padding-left:22px;font-size:15.5px;line-height:1.9}
+ol.refs li{margin-bottom:10px}
+.endmark{font-family:var(--sans);font-size:13px;color:var(--faint);margin-top:36px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="kicker">Course Project · Data Analysis Track</div>
+  <h1 class="title">Pattern Discovery in a Five-Class Cancer RNA-Seq Dataset</h1>
+  <p class="byline">Denis Parfilko</p>
+  <p class="affil">Rutgers University — Regression Analysis (16:960:563), Fall 2026</p>
+  <p class="toc-jump"><a href="#sec-refs">References ↓</a></p>
+  <div class="abstract">
+    <span class="lbl">Abstract</span>
+    We analyse the UCI <em>Gene Expression Cancer RNA-Seq</em> dataset: 801 tumor samples, 16,383 anonymised gene-expression features, five cancer types (BRCA, KIRC, COAD, LUAD, PRAD). The five tumour types turn out to be almost perfectly separable <em>without supervision</em> (adjusted Rand index 0.81 at $k=5$); every supervised model family we test reaches a nested-CV ROC-AUC of $1.000 \pm .000$ on the BRCA-vs-KIRC binary task; an $\ell_1$-penalised logistic model does so with a median of <em>three</em> genes, rediscovered in 200/200 random subsamples; and the raw probability estimates are severely under-confident (Brier score 0.120) until Platt calibration repairs them (0.0013). The interesting question is not <em>whether</em> the data can be classified — it is why classification is so easy, what the ceiling hides, and which parts of the answer are stable rather than arbitrary. The complete pipeline is reproducible end-to-end from the accompanying code with a single fixed seed.
+  </div>
+
+  <nav class="toc">
+    <div class="lbl">Contents</div>
+    <ol>
+      <li><a href="#sec-intro">The problem, and why it is interesting</a></li>
+      <li><a href="#sec-data">The dataset</a></li>
+      <li><a href="#sec-ai">How AI was integrated into the analysis</a></li>
+      <li><a href="#sec-protocol">An evaluation protocol built for $p \gg n$</a>
+        <ol class="sub">
+          <li><a href="#sec-pipelines">Leak-free pipelines</a></li>
+          <li><a href="#sec-nested">Nested cross-validation</a></li>
+          <li><a href="#sec-beyond">Beyond accuracy</a></li>
+        </ol>
+      </li>
+      <li><a href="#sec-unsup">Do the cancer types separate without labels?</a>
+        <ol class="sub">
+          <li><a href="#sec-pca">Principal components and embeddings</a></li>
+          <li><a href="#sec-cluster">Cluster analysis and the BRCA substructure</a></li>
+        </ol>
+      </li>
+      <li><a href="#sec-de">Which genes carry the class signal?</a></li>
+      <li><a href="#sec-binary">Binary classification: BRCA vs KIRC</a>
+        <ol class="sub">
+          <li><a href="#sec-ceiling">All model families reach the ceiling</a></li>
+          <li><a href="#sec-sparse">How sparse can a perfect model be?</a></li>
+          <li><a href="#sec-calib">Calibration: what the ceiling hides</a></li>
+          <li><a href="#sec-signif">Permutation significance and sample-size sensitivity</a></li>
+        </ol>
+      </li>
+      <li><a href="#sec-multi">Five-class classification</a></li>
+      <li><a href="#sec-stability">Stability of feature selection</a></li>
+      <li><a href="#sec-discussion">Discussion, limitations, and what we would try next</a></li>
+      <li><a href="#sec-refs">References</a></li>
+    </ol>
+  </nav>
+</header>
+
+<main>
+
+<!-- ================= 1. INTRO ================= -->
+<section id="sec-intro">
+<h2><span class="no">1</span>The problem, and why it is interesting</h2>
+
+<p>Modern high-throughput biology produces datasets in which the number of measured features dwarfs the number of observations. The PANCAN RNA-Seq collection — a random extraction of The Cancer Genome Atlas profiling 801 tumors of five types on the Illumina HiSeq platform<sup class="fn"><a href="#ref-tcga">[2]</a></sup> — is the canonical example: 16,383 gene-expression measurements per sample, roughly 20 features for every observation. In this regime almost any classifier can overfit; the classical statistical guarantees invert; and the most dangerous errors are not modelling errors but <em>protocol</em> errors — letting information from the test data leak into training decisions.</p>
+
+<p>The project was organised around four questions. First, <em>do the five cancer types separate without supervision?</em> Is the label information already visible as geometric structure in expression space, or does it require a supervised probe? Second, <em>how sparse can a successful classifier be</em> when $p = 16{,}383$ exceeds the binary sample size $n = 446$ by a factor of 37? Third — the question the assignment explicitly singles out — <em>are the selected features stable?</em> If the analysis is rerun on a different subsample of the data, are the same genes chosen? Fourth, <em>how uncertain are the predictions</em>, both probabilistically (calibration) and statistically (is the apparent performance distinguishable from chance)?</p>
+
+<p>Following the assignment, the primary binary contrast is <strong>BRCA vs KIRC</strong> — the two largest classes, arising from maximally different tissues (breast vs kidney) — with the five-class problem treated as an optional extension.</p>
+
+<div class="fact">
+<span class="lbl">How far we got</span>
+The classes separate almost perfectly without supervision ($\mathrm{ARI} = 0.81$ at $k=5$); every supervised model family reaches an outer-fold ROC-AUC of $1.000 \pm .000$ on the binary task; an $\ell_1$ logistic model achieves 100% nested-CV accuracy with a median of <strong>three</strong> genes, rediscovered in 200/200 subsamples; the result is significant against label permutations ($p = 0.0099$); and Platt calibration repairs an under-confidence invisible to accuracy (Brier $0.120 \to 0.0013$). The rest of this post explains how each number was obtained, what failed along the way, and what the numbers do and do not mean.
+</div>
+</section>
+
+<!-- ================= 2. DATA ================= -->
+<section id="sec-data">
+<h2><span class="no">2</span>The dataset</h2>
+
+<p>The data arrived as five row-wise CSV chunks (<code>cancer1.csv</code> … <code>cancer5.csv</code>, 160–161 samples each) plus a label file. Assembly verified that all chunks share an identical column header and that sample identifiers are unique and align exactly with the labels, giving an $801 \times 16{,}383$ matrix. Quality control found <em>no missing values, no duplicate rows, and no negative values</em>. Values range from 0 to 20.8 (mean 6.44, median 7.57); 13.6% of all sample–gene entries are exactly zero — a typical zero-inflation pattern for this platform. Thirty-two genes are identically zero in all 801 samples and carry no information; they are dropped wherever a statistic would otherwise be undefined.</p>
+
+<p>One decision deserves emphasis because it shapes every interpretation that follows. The pooled value distribution is nearly symmetric (skewness $-0.32$), which indicates the supplied values are <em>already on a log$_2$-like scale</em>. Applying a further $\log_2(x+1)$ transform would make the distribution left-skewed ($-1.05$), so no transform was applied — throughout this post, a difference of group means is directly a log$_2$ fold change.</p>
+
+<figure>
+  <img src="figures/fig_eda_value_dist.png" alt="Distribution of expression values and per-gene zero fraction">
+  <figcaption><b>Figure 1.</b> Left: pooled distribution of the 13.1M expression values (log-scaled count axis). Right: distribution of the per-gene zero fraction across the 16,383 genes — 9,760 genes are never zero, 2,127 are zero in more than half of all samples.</figcaption>
+</figure>
+
+<p>Class frequencies are moderately imbalanced: BRCA, the largest class, has 3.85 times the sample count of COAD, the smallest. All stratified splits in what follows respect these proportions.</p>
+
+<table class="tbl">
+<caption><b>Table 1.</b> Dataset summary after assembly and quality control.</caption>
+<thead><tr><th>Property</th><th>Value</th><th>&nbsp;</th></tr></thead>
+<tbody>
+<tr><td>Samples × features</td><td>801 × 16,383</td><td></td></tr>
+<tr><td>Missing values / duplicates</td><td>0 / 0</td><td></td></tr>
+<tr><td>Constant (all-zero) genes</td><td>32</td><td></td></tr>
+<tr><td>Value range; % zeros</td><td>[0, 20.8]; 13.6%</td><td></td></tr>
+<tr><td>Class counts</td><td>BRCA 300 · KIRC 146</td><td>LUAD 141 · PRAD 136 · COAD 78 (ratio 3.85)</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ================= 3. AI INTEGRATION ================= -->
+<section id="sec-ai">
+<h2><span class="no">3</span>How AI was integrated into the analysis</h2>
+
+<p>This project was designed from the start as a human-guided, AI-assisted workflow: every stage below was executed through an iterative loop in which an AI agent proposed code and analyses, the human set the scientific direction and acceptance criteria, and each AI product was verified against an independent computational check before being accepted. Concretely, AI contributed in four distinct roles, and we found the reliability profile differed sharply between them.</p>
+
+<h3>Code generation, with output contracts</h3>
+<p>All seven pipeline scripts were drafted by the AI agent, but under a rule that made verification mechanical: every script must write its results to a machine-readable JSON file with a pre-agreed schema, and every number that appears in this post must be read back from those JSON files rather than from console output or memory. This turned "does the code look right?" — a question humans answer poorly at scale — into "does the JSON contain the statistic, computed by code we can read, matching the claim?" — a question that can be checked programmatically. When a discrepancy appeared (an early draft reported a subsample count of 199 where the data contained 200), the audit caught it and the text was regenerated from the corrected file.</p>
+
+<h3>Analysis design as dialogue</h3>
+<p>The methodological core of the post — nested cross-validation with all preprocessing inside the pipeline — came from the assignment's warning that "any step that learns features from the data is part of the model and needs to be included in its evaluation." Translating that principle into concrete scikit-learn <code>Pipeline</code> objects for each model family, and choosing the secondary instruments (calibration, permutation testing, subsample stability) that would remain informative once every model hit the accuracy ceiling, was done in dialogue: the AI proposed the instrument set, the human pruned it to what the assignment's questions actually required, and the proposal was stress-tested against known failure modes (leakage, selection bias, ceiling effects) before any compute was spent.</p>
+
+<h3>Interpretation and writing</h3>
+<p>Draft explanations of each result were AI-generated and then human-revised; more importantly, several interpretations in this post are the direct product of the verification loop rather than of drafting. The under-confidence diagnosis in Section 7 (a model that is never wrong yet has a Brier score of 0.12) was flagged by the AI as an apparent contradiction, and the resolution — decision quality and probability quality decouple under strong regularisation — was accepted only after recomputing the reliability diagram both raw and calibrated.</p>
+
+<h3>What we learned about AI reliability</h3>
+<p>Three observations seem worth recording. First, AI-generated <em>code</em> is at its most reliable when it fails loudly: schemas, assertions and checkpoints convert subtle errors into visible ones, and the two numeric errors the final audit found were both caught by exactly that machinery. Second, AI-generated <em>claims</em> are the weakest link: an unverified summary will confidently round, mis-transcribe, or silently smooth over a mismatch, which is why every number here was re-checked against its JSON source. Third, the division of labour that worked was not "AI does the analysis" but "AI executes a verifiable protocol the human owns" — the scientific questions, the acceptance criteria, and the final judgements about what the results mean remained human decisions throughout.</p>
+</section>
+
+<!-- ================= 4. PROTOCOL ================= -->
+<section id="sec-protocol">
+<h2><span class="no">4</span>An evaluation protocol built for <em>p</em> ≫ <em>n</em></h2>
+
+<h3 id="sec-pipelines">4.1 Leak-free pipelines</h3>
+<p>With $p \gg n$, the dominant methodological hazard is optimistic bias caused by letting test data influence any data-driven choice. Every classifier in this project is therefore a scikit-learn <code>Pipeline</code> whose first stages perform, in order: variance filtering (drops fold-constant genes), optional univariate gene selection (top-$k$ by the ANOVA $F$ statistic, with $k$ on the tuning grid), optional standardisation, optional PCA, and only then the classifier. Because the pipeline is re-fit from scratch inside every cross-validation fold, no statistic ever sees held-out data.</p>
+
+<pre><code># the shape of every model in this post (05_binary_classification.py)
+Pipeline([
+    ("var", VarianceThreshold(0.0)),       # drop fold-constant genes
+    ("sel", SelectKBest(f_classif)),       # top-k ANOVA-F genes, k tuned
+    ("sc",  StandardScaler()),             # standardisation INSIDE the fold
+    ("clf", LogisticRegression(penalty="l1", solver="liblinear")),
+])</code></pre>
+
+<h3 id="sec-nested">4.2 Nested cross-validation</h3>
+<p>Model comparison uses nested cross-validation: the <em>outer</em> loop is a stratified 5-fold scheme repeated twice (10 unbiased test folds), and the <em>inner</em> loop is a stratified 5-fold grid search over the hyperparameters of Table 2, scored by ROC-AUC (macro one-vs-rest AUC for the five-class task). Reported scores are the mean $\pm$ one standard deviation over the 10 outer folds, and a majority-class baseline anchors all comparisons. Beyond AUC we record accuracy, balanced accuracy, average precision and macro F1, because class imbalance makes raw accuracy easy to inflate — the majority baseline already scores 0.673 on the binary task without looking at a single gene.</p>
+
+<div class="def">
+<span class="lbl">Why nested?</span>
+In ordinary $k$-fold CV with tuning, the same folds select the hyperparameters and score the result, so the score inherits the optimist bias of the selection. Nesting wall the two roles off: the inner loop chooses hyperparameters using only training data; the outer loop then scores <em>that whole procedure</em> on data it has never influenced. The outer score is an unbiased estimate of the performance of the <em>pipeline</em>, not of one lucky configuration.
+</div>
+
+<table class="tbl">
+<caption><b>Table 2.</b> Models and hyperparameter grids searched inside the nested-CV inner loop.</caption>
+<thead><tr><th>Model</th><th>Inner-loop grid</th></tr></thead>
+<tbody>
+<tr><td>Logistic ($\ell_2$)</td><td>$k \in \{100, 500, 2000, \text{all}\}$; $C \in \{0.01, 0.1, 1\}$</td></tr>
+<tr><td>Logistic ($\ell_1$)</td><td>$C \in \{0.01, 0.03, 0.1, 0.3, 1, 3\}$</td></tr>
+<tr><td>Linear SVM</td><td>$k \in \{100, 500, 2000, \text{all}\}$; $C \in \{0.01, 0.1, 1\}$</td></tr>
+<tr><td>PCA + Logistic</td><td>$n_{\text{components}} \in \{10, 25, 50\}$; $C \in \{0.1, 1, 10\}$</td></tr>
+<tr><td>Random forest</td><td>250 trees; <code>max_features</code> $\in \{\sqrt{p}, 0.1\}$, <code>min_samples_leaf</code> $\in \{1, 5\}$</td></tr>
+<tr><td>XGBoost</td><td>150 trees, depth 3, colsample 0.3, subsample 0.8 (single configuration)</td></tr>
+<tr><td>Majority baseline</td><td>class prior</td></tr>
+</tbody>
+</table>
+
+<h3 id="sec-beyond">4.3 Beyond accuracy</h3>
+<p>Three further instruments probe reliability. <em>(i)</em> A held-out 75/25 split (stratified, seed-fixed) is used only for curves and figures — the nested-CV numbers remain the performance estimates of record. <em>(ii)</em> Calibration is assessed with reliability diagrams and Brier scores, before and after Platt (sigmoid) calibration fitted by internal 5-fold cross-validation on the training split. <em>(iii)</em> A permutation test refits the selected model under 100 random label shuffles and compares the observed score against this null distribution. Feature-selection stability (Section 9) is measured by re-deriving gene rankings on 200 stratified 80% subsamples and computing pairwise Jaccard overlaps between the selected sets.</p>
+
+<p>All random choices — splits, initialisations, subsamples — flow from one global seed (<code>SEED = 42</code>), so the entire pipeline is deterministic and every number in this post can be regenerated by running <code>python run_all.py</code> on the <a href="code/">accompanying code</a>.</p>
+</section>
+
+<!-- ================= 5. UNSUPERVISED ================= -->
+<section id="sec-unsup">
+<h2><span class="no">5</span>Do the cancer types separate without labels?</h2>
+
+<h3 id="sec-pca">5.1 Principal components and embeddings</h3>
+<p>PCA was fitted on the 16,351 non-constant genes after per-gene standardisation. Variance is broadly spread — the first component explains 10.7%, the second 8.5%, and 528 components are needed to reach 95% — a flat spectrum typical of high-throughput expression data. Yet the <em>first two</em> components already resolve the classes visually, with KIRC isolated along PC1 and BRCA splitting into two arms: a first hint of the substructure confirmed by formal clustering below.</p>
+
+<figure>
+  <img src="figures/fig_unsup_scree.png" alt="PCA scree plot and cumulative variance">
+  <figcaption><b>Figure 2.</b> PCA scree plot (left) and cumulative variance explained (right). 528 of 800 components are needed for 95% of the variance, yet the first two components already separate the tumour types.</figcaption>
+</figure>
+
+<figure>
+  <img src="figures/fig_unsup_embedding.png" alt="PCA, t-SNE and UMAP embeddings coloured by cancer type">
+  <figcaption><b>Figure 3.</b> Unsupervised two-dimensional projections coloured by true tumour type: (a) PCA, (b) t-SNE, (c) UMAP. Classes form visibly separate islands without any use of the labels.</figcaption>
+</figure>
+
+<p>t-SNE (perplexity 30, PCA initialisation) and UMAP were computed on the 50-dimensional PCA representation. All three projections tell the same story: five well-isolated islands, one per tumour type, with a small number of boundary samples between BRCA and the adenocarcinoma group (COAD/LUAD). The embeddings contain no label information, so this separation is genuine structure of the expression space, not a supervised artefact.</p>
+
+<h3 id="sec-cluster">5.2 Cluster analysis and the BRCA substructure</h3>
+<p>$k$-means (in the PCA-50 space, $k = 2\ldots10$, 10 restarts) recovers the true partition remarkably well: at $k = 5$ the adjusted Rand index against the true labels is <strong>0.813</strong>, peaking at 0.821 for $k = 6$. The silhouette criterion alone prefers $k = 7$ (0.252), and the silhouette of the <em>true</em> labelling is 0.236 — the true classes are essentially as cluster-coherent as the best $k$-means solution.</p>
+
+<figure>
+  <img src="figures/fig_unsup_kmeans.png" alt="k-means diagnostics: silhouette and ARI by k">
+  <figcaption><b>Figure 4.</b> $k$-means diagnostics in PCA-50 space. Left: mean silhouette width (maximum at $k=7$). Right: adjusted Rand index against the true labels — at the true $k=5$ the clustering already agrees with the pathologist at $\mathrm{ARI} = 0.813$.</figcaption>
+</figure>
+
+<p>Ward hierarchical clustering at $k = 5$ reaches $\mathrm{ARI} = 0.770$, and its contingency table is revealing: the KIRC (145/146), COAD (77/78), PRAD (135/136) and LUAD (140/141) clusters are nearly pure, whereas <strong>BRCA splits into three sub-clusters</strong> of 19, 236 and 45 samples. Breast cancer is known to harbour distinct molecular subtypes (luminal, HER2-enriched, basal-like), so a three-group split is a plausible real biological signal — though with anonymised gene identifiers we cannot verify subtype markers directly (Section 10).</p>
+
+<figure>
+  <img src="figures/fig_unsup_dendro.png" alt="Ward dendrogram with true-class colour strip">
+  <figcaption><b>Figure 5.</b> Ward dendrogram of the 801 samples (PCA-50 space) with a colour strip showing each leaf's true class. KIRC, COAD, PRAD and LUAD form near-pure clades; BRCA splits into three sub-clusters.</figcaption>
+</figure>
+</section>
+
+<!-- ================= 6. DE ================= -->
+<section id="sec-de">
+<h2><span class="no">6</span>Which genes carry the class signal?</h2>
+
+<p>A one-way ANOVA $F$-test across the five classes, with Benjamini–Hochberg false-discovery-rate control over the 16,351 testable genes, declares <strong>15,798 genes (96.6%) differentially expressed</strong> at $\mathrm{FDR} < 0.05$. Genome-wide significance at this scale means class information is not concentrated in a handful of markers — it is diffuse. The practical consequence, confirmed below, is that many different small gene subsets suffice for perfect prediction, which is precisely why feature-selection <em>stability</em> becomes the interesting question.</p>
+
+<p>Restricting to the primary binary contrast, a Welch $t$-test between BRCA and KIRC finds 13,068 genes significant at $\mathrm{FDR} < 0.05$, of which 4,539 also change by more than twofold ($|\log_2 \mathrm{FC}| > 1$): 1,938 higher in BRCA and 2,601 higher in KIRC. The most extreme statistics are enormous by genomics standards — for example <code>gene_6733</code> with $\log_2 \mathrm{FC} = -11.4$ and $|t| = 94.8$ ($q < 10^{-208}$) — because these genes are essentially <em>silent in one cancer and switched on in the other</em>. Thirteen genes could not be tested (identical values within both classes); they are recorded as excluded rather than silently dropped.</p>
+
+<figure>
+  <img src="figures/fig_de_volcano.png" alt="Volcano plot BRCA vs KIRC">
+  <figcaption><b>Figure 6.</b> Volcano plot, BRCA vs KIRC ($n = 446$). Red/blue points pass FDR $&lt;$ 0.05 and $|\log_2\mathrm{FC}| &gt; 1$. The horizontal tail of points with $|t| &gt; 60$ reflects genes that are near-binary across the two tumour types.</figcaption>
+</figure>
+
+<figure>
+  <img src="figures/fig_de_heatmap.png" alt="Heatmap of top-50 ANOVA genes">
+  <figcaption><b>Figure 7.</b> Top-50 genes by ANOVA $F$ (rows), z-scored per gene, all 801 samples grouped by class (columns). Each tumour type carries a coherent genome-wide signature; the BRCA block shows internal heterogeneity consistent with the clustering result.</figcaption>
+</figure>
+</section>
+
+<!-- ================= 7. BINARY ================= -->
+<section id="sec-binary">
+<h2><span class="no">7</span>Binary classification: BRCA vs KIRC</h2>
+
+<h3 id="sec-ceiling">7.1 All model families reach the ceiling</h3>
+<p>Table 3 and Figure 8 give the nested-CV results for the primary task. Every non-baseline model achieves an outer-fold ROC-AUC of $1.000 \pm .000$; the differences between families appear only in the third decimal of accuracy. The $\ell_1$ logistic model is the only one that is <em>perfect on every outer fold</em> (accuracy $1.0000 \pm 0.0000$, balanced accuracy 1.0000), and it does so with a median of three non-zero coefficients — which is why the pre-registered tie-breaking rule (highest AUC, then accuracy, then balanced accuracy, then fewest features) selects it as the winner. Pre-registration matters here: with six models tied at the AUC ceiling, an unconstrained post-hoc choice would be arbitrary.</p>
+
+<table class="tbl">
+<caption><b>Table 3.</b> Nested-CV results, BRCA vs KIRC ($n = 446$): mean $\pm$ SD over 10 outer folds. "Features" is the median number of genes the fitted model uses.</caption>
+<thead><tr><th>Model</th><th>AUC</th><th>Accuracy</th><th>AP</th><th>Features</th></tr></thead>
+<tbody>
+<tr><td>Logistic ($\ell_1$)</td><td>$1.000 \pm .000$</td><td class="best">$1.000 \pm .000$</td><td>1.000</td><td class="best">3</td></tr>
+<tr><td>Logistic ($\ell_2$)</td><td>$1.000 \pm .000$</td><td>$.998 \pm .005$</td><td>1.000</td><td>100</td></tr>
+<tr><td>Linear SVM</td><td>$1.000 \pm .000$</td><td>$.998 \pm .005$</td><td>1.000</td><td>100</td></tr>
+<tr><td>PCA + Logistic</td><td>$1.000 \pm .000$</td><td>$.999 \pm .003$</td><td>1.000</td><td>10 PCs</td></tr>
+<tr><td>Random forest</td><td>$1.000 \pm .000$</td><td>$.998 \pm .005$</td><td>1.000</td><td>≈199</td></tr>
+<tr><td>XGBoost</td><td>$1.000 \pm .000$</td><td>$.997 \pm .005$</td><td>1.000</td><td>≈11</td></tr>
+<tr><td>Majority baseline</td><td>$.500 \pm .000$</td><td>$.673 \pm .003$</td><td>.673</td><td>n/a</td></tr>
+</tbody>
+</table>
+
+<figure>
+  <img src="figures/fig_bin_model_comparison.png" alt="Outer-fold AUC by model">
+  <figcaption><b>Figure 8.</b> Outer-fold ROC-AUC by model (bars: mean ± SD; dots: individual folds). All six learners saturate the AUC; the majority baseline sits at 0.5.</figcaption>
+</figure>
+
+<h3 id="sec-sparse">7.2 How sparse can a perfect model be?</h3>
+<p>The $\ell_1$ regularisation path answers this precisely. As $C$ grows from $10^{-3}$ to $10^{2}$, the number of non-zero genes climbs from 0 to 373, while held-out accuracy steps from chance to 1.000 at exactly the point where the first genes enter: at $C = 0.01$ the model keeps <strong>3 genes and classifies all 112 held-out samples correctly</strong>. The sparsest model within 1% of the best accuracy is therefore the 3-gene model itself; larger feature budgets (38 genes at $C=0.1$, 186 at $C=10$) buy nothing.</p>
+
+<figure>
+  <img src="figures/fig_bin_sparsity.png" alt="L1 regularisation path">
+  <figcaption><b>Figure 9.</b> $\ell_1$ logistic path on the 75/25 split. Left: number of non-zero genes vs $C$. Right: training and held-out accuracy vs $C$. Accuracy is at ceiling from the moment the first three genes enter ($C \geq 0.01$); below $C \approx 0.003$ all coefficients are zero and the model degenerates to the majority class.</figcaption>
+</figure>
+
+<p>The three genes the lasso selects are not marginal markers. Their mean expression is 0.13–0.36 (on the log$_2$ scale) across all BRCA samples versus 10.0–11.8 across all KIRC samples: they are <em>switched off in breast tumours and switched on in kidney tumours</em> — an almost binary pattern that makes geometric separation trivial. Section 9 quantifies how stable this choice is.</p>
+
+<h3 id="sec-calib">7.3 Calibration: what the ceiling hides</h3>
+<p>Perfect <em>ranking</em> does not imply usable <em>probabilities</em>. On the stratified 75/25 split (334 train / 112 test), every model's ROC and precision–recall curve hugs the top-right corner and the winner's confusion matrix is diagonal — but the raw $\ell_1$ model is severely under-confident. Because $C = 0.01$ shrinks the three coefficients, predicted probabilities cluster in $[0.33, 0.67]$, yielding a Brier score of <strong>0.120</strong> — poor for a classifier that is never wrong. A Platt (sigmoid) calibration layer, fitted by internal 5-fold cross-validation on the training split, rescales the scores and drops the Brier score to <strong>0.0013</strong>.</p>
+
+<figure>
+  <img src="figures/fig_bin_calibration.png" alt="Reliability diagram and confusion matrix">
+  <figcaption><b>Figure 10.</b> Left: reliability diagram on the held-out split — raw scores (blue) are under-confident; Platt calibration (green) restores near-perfect calibration. Right: winner's confusion matrix at threshold 0.5 (zero errors).</figcaption>
+</figure>
+
+<div class="fact">
+<span class="lbl">The lesson</span>
+With strong regularisation, decision quality and probability quality decouple, and calibration must be checked separately. A model that is never wrong can still be telling you "roughly a coin flip" about every case — invisible to accuracy, invisible to AUC, and exactly the failure mode that matters if downstream decisions weigh evidence rather than labels.
+</div>
+
+<h3 id="sec-signif">7.4 Permutation significance and sample-size sensitivity</h3>
+<p>Two robustness checks complete the binary analysis. The <em>permutation test</em> refits the winning pipeline under 100 random label shuffles: the observed 5-fold CV AUC of 1.000 compares against a null distribution with mean 0.500 and maximum 0.500, giving $p = 0.0099$ — the smallest $p$-value 100 permutations can express. The <em>learning curve</em> exposes the model's one genuine weakness: at this regularisation strength the lasso selects <em>no genes at all</em> until roughly 250 training samples are available, then snaps to a perfect 3-gene model. The winning configuration is strongly sample-size sensitive; with fewer than ~250 samples one must relax $C$ (or use the $\ell_2$ model, whose selected $k^*=100$ pipeline has no such threshold) to see any signal at all.</p>
+
+<figure>
+  <img src="figures/fig_bin_learning_perm.png" alt="Learning curve and permutation test">
+  <figcaption><b>Figure 11.</b> Left: learning curve for the winning $\ell_1$ configuration — a sharp phase transition from the null model (AUC 0.5) to a perfect model around 250 training samples. Right: permutation null distribution (mean 0.500) vs the observed CV score (1.000), $p = 0.0099$.</figcaption>
+</figure>
+
+<figure>
+  <img src="figures/fig_bin_roc_pr.png" alt="Held-out ROC and PR curves">
+  <figcaption><b>Figure 12.</b> Held-out ROC (left) and precision–recall (right) curves for all models. The dotted lines mark chance (ROC) and the BRCA prevalence (PR). All curves are indistinguishable at this sample size.</figcaption>
+</figure>
+</section>
+
+<!-- ================= 8. MULTICLASS ================= -->
+<section id="sec-multi">
+<h2><span class="no">8</span>Five-class classification</h2>
+
+<p>The optional multiclass task uses the same protocol with macro-averaged one-vs-rest AUC as the inner selection criterion. The story repeats at slightly lower altitude: all four model families reach macro-AUC $\geq 0.99999$, with accuracies between 0.9925 (multinomial logistic) and 0.9975 (linear SVM and PCA+logistic); the random forest wins the pre-registered tie-break with a mean macro-AUC of exactly 1.00000 and accuracy 0.9963. The majority baseline (37.5% accuracy, macro F1 0.11) confirms the task is far from trivial without expression data.</p>
+
+<table class="tbl">
+<caption><b>Table 4.</b> Nested-CV results, five-class task ($n = 801$): mean $\pm$ SD over 10 outer folds.</caption>
+<thead><tr><th>Model</th><th>macro AUC</th><th>Accuracy</th><th>Bal. acc.</th><th>macro F1</th></tr></thead>
+<tbody>
+<tr><td>Random forest</td><td class="best">1.00000</td><td>$.996 \pm .004$</td><td>.996</td><td>.997</td></tr>
+<tr><td>PCA + Logistic</td><td>.99999</td><td>$.998 \pm .004$</td><td>.997</td><td>.998</td></tr>
+<tr><td>Linear SVM (OvR)</td><td>.99999</td><td>$.998 \pm .005$</td><td>.997</td><td>.998</td></tr>
+<tr><td>Multinomial logistic</td><td>.99999</td><td>$.993 \pm .009$</td><td>.991</td><td>.993</td></tr>
+<tr><td>Majority baseline</td><td>$.500 \pm .000$</td><td>$.375 \pm .001$</td><td>.200</td><td>.109</td></tr>
+</tbody>
+</table>
+
+<p>The held-out confusion matrix (201 test samples; random-forest winner with $\sqrt{p}$ features per split) contains exactly three errors: one KIRC and two LUAD samples are predicted as BRCA. All three mistakes point <em>into</em> the majority class — a classic small-sample/imbalance effect — yet the smallest class, COAD (78 samples), is classified perfectly (F1 $= 1.00$, as is PRAD's). Within this dataset, class size does not deterministically predict class difficulty; the BRCA substructure uncovered in Section 5 is the more plausible source of the residual errors.</p>
+
+<figure>
+  <img src="figures/fig_mc_confusion.png" alt="Five-class confusion matrix and per-class F1">
+  <figcaption><b>Figure 13.</b> Held-out five-class results for the winning random forest. Left: confusion matrix (201 test samples; 3 errors total, all predicting BRCA). Right: per-class F1.</figcaption>
+</figure>
+</section>
+
+<!-- ================= 9. STABILITY ================= -->
+<section id="sec-stability">
+<h2><span class="no">9</span>Stability of feature selection</h2>
+
+<p>If the data were re-collected, would the same genes be picked? We approach this by re-deriving selections on 200 stratified 80% subsamples of the binary data.</p>
+
+<h3>Filter selection</h3>
+<p>Pairwise Jaccard overlap between subsample selections of the top-$k$ ANOVA-$F$ genes averages 0.83 for $k = 10$ and rises to 0.89 for $k = 1000$: larger sets overlap more, as expected, but even the top-10 lists share five-sixths of their members. At $k = 50$, only 73 distinct genes ever appear across all 200 subsamples, and 36 of them appear in every single one. There is, in other words, a stable ~40-gene core of the signal, with a fringe of interchangeable genes around it.</p>
+
+<h3>Embedded selection ($\ell_1$, $C = 0.01$)</h3>
+<p>The sparsity itself is the most stable quantity: all 200 subsamples select 3–4 genes (mean 3.28), and the pairwise Jaccard of the non-zero sets averages 0.898. The full-data model selects five genes, of which three — <code>gene_1858</code>, <code>gene_3439</code> and <code>gene_7964</code> — are chosen by essentially every subsample; the remaining two enter rarely. The exact five-gene set is never reproduced, which sounds alarming until one remembers from Section 6 that thousands of genes separate the classes: the lasso is choosing among near-equivalent three-gene combinations, not searching for a unique truth.</p>
+
+<table class="tbl">
+<caption><b>Table 5.</b> The $\ell_1$ signature fitted on the full binary data ($C = 0.01$; coefficients on the standardised scale; negative = higher in KIRC) and its rediscovery rate across 200 subsamples.</caption>
+<thead><tr><th>Gene</th><th>Coefficient</th><th>Mean BRCA / KIRC</th><th>Selection rate</th></tr></thead>
+<tbody>
+<tr><td><code>gene_1858</code></td><td>−0.423</td><td>0.13 / 10.01</td><td class="best">200/200</td></tr>
+<tr><td><code>gene_3439</code></td><td>−0.369</td><td>0.20 / 11.83</td><td class="best">200/200</td></tr>
+<tr><td><code>gene_7964</code></td><td>−0.296</td><td>0.36 / 11.16</td><td class="best">200/200</td></tr>
+<tr><td><code>gene_12078</code></td><td>−0.009</td><td>0.19 / 9.66</td><td>52/200</td></tr>
+<tr><td><code>gene_6733</code></td><td>−0.024</td><td>1.57 / 12.98</td><td>3/200</td></tr>
+</tbody>
+</table>
+
+<h3>Hyperparameter stability</h3>
+<p>The inner-loop grid search is also remarkably consistent: every model family picks the same configuration in 10 of 10 outer folds ($k^* = 100$ and $C = 0.01$ for the $\ell_2$ pipeline, $C = 0.01$ for the lasso, 10 components for PCA, $\sqrt{p}$ features with leaf size 1 for the forest). Unstable hyperparameter selection is a common symptom of weak signal; its absence here is further evidence that the class signal is strong.</p>
+
+<table class="tbl">
+<caption><b>Table 6.</b> Hyperparameters chosen by the inner grid search in each of the 10 outer folds (binary task).</caption>
+<thead><tr><th>Model</th><th>Chosen configuration</th><th>Folds</th></tr></thead>
+<tbody>
+<tr><td>Logistic ($\ell_1$)</td><td>$C = 0.01$</td><td>10/10</td></tr>
+<tr><td>Logistic ($\ell_2$)</td><td>$k^* = 100$, $C = 0.01$</td><td>10/10</td></tr>
+<tr><td>Linear SVM</td><td>$k^* = 100$, $C = 0.01$</td><td>10/10</td></tr>
+<tr><td>PCA + Logistic</td><td>10 components, $C = 0.1$</td><td>10/10</td></tr>
+<tr><td>Random forest</td><td>$\sqrt{p}$ features, leaf 1</td><td>10/10</td></tr>
+<tr><td>XGBoost</td><td>depth 3</td><td>10/10</td></tr>
+</tbody>
+</table>
+
+<figure>
+  <img src="figures/fig_stab_jaccard.png" alt="Jaccard stability of selections">
+  <figcaption><b>Figure 14.</b> Selection stability over 200 stratified 80% subsamples. Left: pairwise Jaccard overlap of top-$k$ ANOVA-$F$ gene sets. Right: distribution of the number of non-zero genes chosen by the $\ell_1$ model (median 3).</figcaption>
+</figure>
+
+<figure>
+  <img src="figures/fig_stab_frequency.png" alt="Selection frequency of genes">
+  <figcaption><b>Figure 15.</b> Left: histogram of per-gene selection frequency into the top-50 list across 200 subsamples — only 73 genes ever appear; 36 appear every time. Right: the 15 most stably selected genes.</figcaption>
+</figure>
+</section>
+
+<!-- ================= 10. DISCUSSION ================= -->
+<section id="sec-discussion">
+<h2><span class="no">10</span>Discussion, limitations, and what we would try next</h2>
+
+<h3>What the patterns are</h3>
+<p>Three findings answer the questions posed in Section 1. <em>(1) The label is readable without labels.</em> Unsupervised projections and clustering recover the five tumour types at $\mathrm{ARI} \approx 0.8$ from geometry alone, and the one class that splits — BRCA, into three sub-clusters — is exactly the class known to harbour distinct molecular subtypes. <em>(2) The signal is redundant, not scarce.</em> With 96.6% of genes genome-wide significant, perfect classification does not require feature-hunting: a 3-gene lasso model, a 100-gene $\ell_2$ model, a 10-component PCA model and a 250-tree forest all saturate the same ceiling. <em>(3) What is scarce is uniqueness.</em> The stable object is not a gene identity but a sparsity level (3–4 genes) and a core of a few dozen strongly class-specific genes; the exact choice among near-equivalent substitutes varies with the sample.</p>
+
+<h3>What the ceiling hides</h3>
+<p>Uniform AUC $= 1.000$ is a genuine result, but it is also an <em>uninformative</em> one for model comparison: with zero test errors the ranking power of all six models is indistinguishable at this sample size, and the tie-breaking rule — not the data — determines the winner. This is why the analysis leans on secondary evidence: sparsity budgets, calibration, permutation significance, and stability. Those instruments do separate the models (the lasso's probability shrinkage versus the forest's 200-gene appetite, for instance) and would matter immediately on a harder contrast, such as COAD vs LUAD, which the exploratory embeddings suggest sit closer together.</p>
+
+<h3>Limitations</h3>
+<p>Four limitations bound the conclusions. <strong>Anonymised features:</strong> genes are labelled <code>gene_0</code>…<code>gene_16382</code>, so we cannot verify whether the 3-gene signature corresponds to known kidney-cancer markers; the biological reading of the signature is structural (a near-binary on/off pattern), not biochemical. <strong>Dataset variant:</strong> the supplied matrix has 16,383 features rather than the 20,531 of the original UCI release; all statements are about the provided copy. <strong>Ceiling effects:</strong> model ranking on this pair of classes is statistically unrewarding; "best model" should be read as "most parsimonious / best calibrated", per the pre-registered rule. <strong>Compute-constrained tuning:</strong> XGBoost ran in a single modest configuration and the random-forest grid was trimmed, because nested CV over full grids exceeded the available two-core budget; both models nonetheless matched the AUC ceiling, so the tuning cut almost certainly cost nothing here. Finally, the learning-curve threshold of Section 7 is a property of $C = 0.01$ jointly with $n$ — a fairer reading is that the <em>effective</em> penalty must scale with sample size, not that 250 samples are intrinsically required.</p>
+
+<h3>What we would try next</h3>
+<p>Three extensions follow naturally. First, rerun the pipeline on the harder COAD-vs-LUAD contrast, where the adenocarcinomas are adjacent and the ceiling likely breaks — the stability machinery developed here would then discriminate models rather than confirm them. Second, deconvolve the BRCA sub-clusters (e.g. $k$-means restricted to BRCA samples, then differential expression between sub-clusters) to test the subtype hypothesis directly. Third, replace the single 75/25 split used for curves with repeated splits, so the reliability diagram and Brier scores come with their own uncertainty bands.</p>
+</section>
+
+<hr class="end">
+
+<!-- ================= 11. REFERENCES ================= -->
+<section id="sec-refs">
+<h2><span class="no">11</span>References</h2>
+<ol class="refs">
+<li id="ref-uci">UCI Machine Learning Repository: Gene Expression Cancer RNA-Seq. <a href="https://archive.ics.uci.edu/dataset/401">https://archive.ics.uci.edu/dataset/401</a> (donated 2016; data distributed under CC BY 4.0).</li>
+<li id="ref-tcga">J. N. Weinstein, E. A. Collisson, G. B. Mills, et al. The Cancer Genome Atlas Pan-Cancer analysis project. <em>Nature Genetics</em> 45(10):1113–1120, 2013.</li>
+<li>F. Pedregosa, G. Varoquaux, A. Gramfort, et al. Scikit-learn: machine learning in Python. <em>Journal of Machine Learning Research</em> 12:2825–2830, 2011.</li>
+<li>T. Chen and C. Guestrin. XGBoost: a scalable tree boosting system. <em>Proceedings of KDD '16</em>, 785–794, 2016.</li>
+<li>Y. Benjamini and Y. Hochberg. Controlling the false discovery rate: a practical and powerful approach to multiple testing. <em>Journal of the Royal Statistical Society B</em> 57(1):289–300, 1995.</li>
+<li>J. Platt. Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods. In <em>Advances in Large Margin Classifiers</em>, MIT Press, 1999.</li>
+<li>A. Kalousis and J. Prados. Stability of feature selection algorithms. <em>Proceedings of the 5th International Conference on Machine Learning and Applications</em>, 2007.</li>
+<li>W. M. Rand. Objective criteria for the evaluation of clustering methods. <em>Journal of the American Statistical Association</em> 66(336):846–850, 1971.</li>
+</ol>
+
+<details>
+<summary>Reproducibility — how to regenerate every number in this post</summary>
+<p>The full pipeline is seven Python scripts (<code>01_load_data.py</code> … <code>07_stability.py</code>) plus a driver, all in the <a href="code/"><code>code/</code></a> folder of this site's repository. Place the five CSV chunks and <code>labels.csv</code> in a <code>data/</code> directory next to the scripts (or point <code>CANCER_DATA_DIR</code> at it), install the pinned requirements, and run <code>python run_all.py</code>. A single global seed (<code>SEED = 42</code>) makes the analysis deterministic; every figure and statistic in this post is read from the JSON files the scripts write to <code>results/</code>, and a <a href="Cancer_RNASeq_Analysis_Report.pdf">PDF version of this report</a> is also available. The two classification stages are checkpointed and resume where they left off if interrupted.</p>
+</details>
+
+<p class="endmark">Written for the Fall 2026 Regression Analysis course project · Data: UCI ML Repository (CC BY 4.0) · Built as a single static HTML page hosted on GitHub Pages.</p>
+</section>
+
+</main>
+</div>
+</body>
+</html>
